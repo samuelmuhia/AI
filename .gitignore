@@ -1,0 +1,24 @@
+# Python & Bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+flutter_ide/build/
+flutter_ide/.dart_tool/
+
+# Logs & Temporary files
+*.log
+/tmp/
+
+# IDE / OS metadata
+.idea/
+.vscode/
+.DS_Store
