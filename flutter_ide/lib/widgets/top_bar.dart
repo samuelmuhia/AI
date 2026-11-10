@@ -98,6 +98,7 @@ class TopBar extends StatelessWidget {
             PopupMenuItem(onTap: () => provider.toggleSidebar(), child: const Text('Toggle Primary Sidebar', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
             PopupMenuItem(onTap: () => provider.toggleTerminal(), child: const Text('Toggle Bottom Terminal', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
             PopupMenuItem(onTap: () => provider.toggleCopilot(), child: const Text('Toggle AI Panel', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+            PopupMenuItem(onTap: () => provider.toggleSandboxWindow(), child: const Row(children: [Icon(Icons.science_outlined, size: 14, color: IdeTheme.accentEmerald), SizedBox(width: 6), Text('Toggle Sandbox Window', style: TextStyle(fontSize: 12, color: IdeTheme.accentEmerald))])),
           ]),
           _buildMenuItem(context, 'Terminal', [
             PopupMenuItem(onTap: () => provider.toggleTerminal(), child: const Text('New Terminal', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
@@ -105,8 +106,17 @@ class TopBar extends StatelessWidget {
           ]),
           _buildMenuItem(context, 'Run', [
             PopupMenuItem(onTap: () => provider.runActiveCode(), child: const Text('Start Debugging / Run', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+            PopupMenuItem(onTap: () => provider.openSandboxWindow(), child: const Row(children: [Icon(Icons.science_outlined, size: 14, color: IdeTheme.accentEmerald), SizedBox(width: 6), Text('Open Sandbox Window', style: TextStyle(fontSize: 12, color: IdeTheme.accentEmerald))])),
+            PopupMenuItem(onTap: () { provider.openSandboxWindow(); provider.runActiveInSandbox(); }, child: const Row(children: [Icon(Icons.play_arrow_rounded, size: 14, color: IdeTheme.accentEmerald), SizedBox(width: 6), Text('Run in Isolated Sandbox', style: TextStyle(fontSize: 12, color: IdeTheme.accentEmerald))])),
+            PopupMenuItem(onTap: () => provider.resetSandbox(), child: const Text('Reset Sandbox Environment', style: TextStyle(fontSize: 12, color: IdeTheme.textMuted))),
           ]),
-          ...['Selection', 'Go', 'Git', 'Developer', 'Help'].map((item) => Padding(
+          _buildMenuItem(context, 'Git', [
+            PopupMenuItem(onTap: () => provider.runTerminalCommand('git status'), child: const Text('Git Status', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+            PopupMenuItem(onTap: () => provider.runTerminalCommand('git diff'), child: const Text('View Git Diff', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+            PopupMenuItem(onTap: () => provider.gitCommit('Update from Aura IDE'), child: const Text('Commit All Changes', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+            PopupMenuItem(onTap: () => provider.gitPush(), child: const Text('Push to GitHub (origin)', style: TextStyle(fontSize: 12, color: IdeTheme.accentEmerald))),
+          ]),
+          ...['Selection', 'Go', 'Developer', 'Help'].map((item) => Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 7),
                 child: Text(item, style: const TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
               )),
@@ -169,7 +179,57 @@ class TopBar extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
+
+              // Context Length Selector Pill
+              PopupMenuButton<int>(
+                color: IdeTheme.bgCard,
+                tooltip: 'Set Context Length for Autocomplete & AI',
+                onSelected: (val) => provider.setAutocompleteContextLength(val),
+                itemBuilder: (ctx) => [
+                  const PopupMenuItem(
+                    value: 2048,
+                    child: Text('2,048 tokens (2K - Fast/Low Memory)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain)),
+                  ),
+                  const PopupMenuItem(
+                    value: 4096,
+                    child: Text('4,096 tokens (4K - Balanced)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain)),
+                  ),
+                  const PopupMenuItem(
+                    value: 8192,
+                    child: Text('8,192 tokens (8K - Deep Context)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain)),
+                  ),
+                  const PopupMenuItem(
+                    value: 16384,
+                    child: Text('16,384 tokens (16K - Extended)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain)),
+                  ),
+                  const PopupMenuItem(
+                    value: 32768,
+                    child: Text('32,768 tokens (32K - Maximum)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain)),
+                  ),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: IdeTheme.bgCard,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: IdeTheme.borderDark),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.memory, size: 12, color: IdeTheme.accentBlue),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${provider.autocompleteContextLength ~/ 1024}K Ctx',
+                        style: const TextStyle(color: IdeTheme.textMain, fontSize: 11, fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.keyboard_arrow_down, size: 12, color: IdeTheme.textMuted),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
 
               // Notifications
               IconButton(
@@ -185,11 +245,34 @@ class TopBar extends StatelessWidget {
               // Green Play Run Code Button
               InkWell(
                 onTap: provider.isExecuting ? null : () => provider.runActiveCode(),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  child: provider.isExecuting
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: IdeTheme.accentEmerald))
-                      : const Icon(Icons.play_arrow_rounded, size: 22, color: IdeTheme.accentEmerald),
+                child: Tooltip(
+                  message: 'Run in Terminal',
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    child: provider.isExecuting
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: IdeTheme.accentEmerald))
+                        : const Icon(Icons.play_arrow_rounded, size: 22, color: IdeTheme.accentEmerald),
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 2),
+
+              // Run in Sandbox / Open Sandbox Window Button
+              InkWell(
+                onTap: () => provider.toggleSandboxWindow(),
+                child: Tooltip(
+                  message: 'Toggle Sandbox Window',
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    child: provider.isSandboxRunning
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: IdeTheme.accentGold))
+                        : Icon(
+                            Icons.science_outlined,
+                            size: 18,
+                            color: provider.isSandboxWindowOpen ? IdeTheme.accentEmerald : IdeTheme.accentGold,
+                          ),
+                  ),
                 ),
               ),
             ],

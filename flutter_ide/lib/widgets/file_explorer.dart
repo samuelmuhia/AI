@@ -44,12 +44,13 @@ class FileExplorer extends StatelessWidget {
         Container(
           width: 230,
           decoration: const BoxDecoration(
-            color: IdeTheme.bgSidebar,
             border: Border(right: BorderSide(color: IdeTheme.borderDark, width: 1)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: Material(
+            color: IdeTheme.bgSidebar,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               // Header Row
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -94,8 +95,9 @@ class FileExplorer extends StatelessWidget {
             ],
           ),
         ),
-      ],
-    );
+      ),
+    ],
+  );
   }
 
   String _getSidebarTitle(int index) {
@@ -171,27 +173,30 @@ class FileExplorer extends StatelessWidget {
     final isSelected = (provider.activeTab?.path == node.path);
 
     if (node.isDirectory) {
-      return Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.only(left: 4.0 + (depth * 10), right: 6),
-          visualDensity: VisualDensity.compact,
-          leading: const Icon(Icons.keyboard_arrow_right, size: 14, color: IdeTheme.textMuted),
-          title: Row(
-            children: [
-              const Icon(Icons.folder_outlined, size: 15, color: IdeTheme.textMuted),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  node.name,
-                  style: const TextStyle(fontSize: 12, color: IdeTheme.textMain),
-                  overflow: TextOverflow.ellipsis,
+      return Material(
+        color: Colors.transparent,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.only(left: 4.0 + (depth * 10), right: 6),
+            visualDensity: VisualDensity.compact,
+            leading: const Icon(Icons.keyboard_arrow_right, size: 14, color: IdeTheme.textMuted),
+            title: Row(
+              children: [
+                const Icon(Icons.folder_outlined, size: 15, color: IdeTheme.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    node.name,
+                    style: const TextStyle(fontSize: 12, color: IdeTheme.textMain),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            dense: true,
+            children: (node.children ?? []).map((child) => _buildNodeTile(context, child, depth + 1)).toList(),
           ),
-          dense: true,
-          children: (node.children ?? []).map((child) => _buildNodeTile(context, child, depth + 1)).toList(),
         ),
       );
     }
@@ -434,25 +439,52 @@ class FileExplorer extends StatelessWidget {
   }
 
   void _showSettingsDialog(BuildContext context) {
+    final provider = context.read<IdeProvider>();
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: IdeTheme.bgCard,
-        title: const Text('IDE Settings', style: TextStyle(color: IdeTheme.textMain, fontSize: 14)),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('• Backend: http://localhost:8000', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
-            SizedBox(height: 6),
-            Text('• Ollama: http://localhost:11434', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
-            SizedBox(height: 6),
-            Text('• Theme: Vibe / Antigravity Dark', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: IdeTheme.bgCard,
+          title: const Text('IDE Settings', style: TextStyle(color: IdeTheme.textMain, fontSize: 14)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('• Backend: http://localhost:8000', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
+              const SizedBox(height: 6),
+              const Text('• Ollama: http://localhost:11434', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
+              const SizedBox(height: 6),
+              const Text('• Theme: Vibe / Antigravity Dark', style: TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
+              const SizedBox(height: 12),
+              const Divider(color: IdeTheme.borderDark),
+              const SizedBox(height: 6),
+              const Text('AI Autocomplete Context Length:', style: TextStyle(color: IdeTheme.textMain, fontSize: 12, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              DropdownButton<int>(
+                value: provider.autocompleteContextLength,
+                dropdownColor: IdeTheme.bgEditor,
+                isExpanded: true,
+                style: const TextStyle(color: IdeTheme.textMain, fontSize: 12),
+                items: const [
+                  DropdownMenuItem(value: 2048, child: Text('2,048 tokens (2K - Fast/Low Memory)')),
+                  DropdownMenuItem(value: 4096, child: Text('4,096 tokens (4K - Balanced Default)')),
+                  DropdownMenuItem(value: 8192, child: Text('8,192 tokens (8K - Deep Context)')),
+                  DropdownMenuItem(value: 16384, child: Text('16,384 tokens (16K - Extended)')),
+                  DropdownMenuItem(value: 32768, child: Text('32,768 tokens (32K - Maximum)')),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    provider.setAutocompleteContextLength(val);
+                    setDialogState(() {});
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close', style: TextStyle(color: IdeTheme.accentGold))),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close', style: TextStyle(color: IdeTheme.accentGold))),
-        ],
       ),
     );
   }

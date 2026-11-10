@@ -14,6 +14,7 @@ class IdeTheme {
   static const Color accentEmerald = Color(0xFF10B981);
   static const Color accentPurple = Color(0xFFA855F7);
   static const Color accentCyan = Color(0xFF06B6D4);
+  static const Color accentCrimson = Color(0xFFEF4444);
   
   static const Color borderDark = Color(0xFF27272E);
   static const Color borderLight = Color(0xFF32323B);

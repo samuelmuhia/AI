@@ -40,9 +40,17 @@ class _CodeEditorState extends State<CodeEditor> {
     final provider = context.watch<IdeProvider>();
     final activeTab = provider.activeTab;
 
-    if (activeTab != null && activeTab.path != _currentPath) {
-      _currentPath = activeTab.path;
-      _textController.text = activeTab.content;
+    if (activeTab != null) {
+      if (activeTab.path != _currentPath) {
+        _currentPath = activeTab.path;
+        _textController.text = activeTab.content;
+      } else if (_textController.text != activeTab.content) {
+        final currentSelection = _textController.selection;
+        _textController.text = activeTab.content;
+        if (currentSelection.isValid && currentSelection.baseOffset <= activeTab.content.length) {
+          _textController.selection = currentSelection;
+        }
+      }
     }
 
     return Container(
@@ -187,6 +195,26 @@ class _CodeEditorState extends State<CodeEditor> {
                 Text('Ln $_cursorLine, Col $_cursorCol', style: const TextStyle(fontSize: 11, color: IdeTheme.textMuted)),
                 const SizedBox(width: 12),
                 const Text('UTF-8', style: TextStyle(fontSize: 11, color: IdeTheme.textMuted)),
+                const SizedBox(width: 12),
+                PopupMenuButton<int>(
+                  color: IdeTheme.bgCard,
+                  tooltip: 'Context Length for Autocomplete & AI',
+                  onSelected: (val) => provider.setAutocompleteContextLength(val),
+                  itemBuilder: (ctx) => [
+                    const PopupMenuItem(value: 2048, child: Text('2K Context (2,048 tokens)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain))),
+                    const PopupMenuItem(value: 4096, child: Text('4K Context (4,096 tokens)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain))),
+                    const PopupMenuItem(value: 8192, child: Text('8K Context (8,192 tokens)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain))),
+                    const PopupMenuItem(value: 16384, child: Text('16K Context (16,384 tokens)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain))),
+                    const PopupMenuItem(value: 32768, child: Text('32K Context (32,768 tokens)', style: TextStyle(fontSize: 11, color: IdeTheme.textMain))),
+                  ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.bolt, size: 12, color: IdeTheme.accentBlue),
+                      const SizedBox(width: 3),
+                      Text('${provider.autocompleteContextLength ~/ 1024}K Ctx', style: const TextStyle(fontSize: 11, color: IdeTheme.accentBlue, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Text(_getLanguageMode(activeTab?.path), style: const TextStyle(fontSize: 11, color: IdeTheme.accentGold, fontWeight: FontWeight.bold)),
                 const SizedBox(width: 12),

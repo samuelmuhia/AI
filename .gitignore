@@ -3,6 +3,9 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+venv/
+.venv/
+backend/venv/
 
 # Flutter / Dart
 .dart_tool/
@@ -22,3 +25,7 @@ flutter_ide/.dart_tool/
 .idea/
 .vscode/
 .DS_Store
+
+# Aura Isolated Sandbox
+.aura_sandbox/
+

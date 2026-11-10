@@ -7,6 +7,7 @@ import 'widgets/file_explorer.dart';
 import 'widgets/code_editor.dart';
 import 'widgets/ai_copilot_panel.dart';
 import 'widgets/terminal_panel.dart';
+import 'widgets/sandbox_window.dart';
 
 void main() {
   runApp(
@@ -40,36 +41,45 @@ class AuraMainScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            // Top App Bar & Menu Controls
-            const TopBar(),
+            // ── Base IDE layout ──────────────────────────────────────
+            Column(
+              children: [
+                // Top App Bar & Menu Controls
+                const TopBar(),
 
-            // Main IDE Workspace Layout
-            Expanded(
-              child: Row(
-                children: [
-                  // Left Sidebar (Explorer / Search / Git / Debug / Extensions)
-                  const FileExplorer(),
+                // Main IDE Workspace
+                Expanded(
+                  child: Row(
+                    children: [
+                      // Left Sidebar
+                      const FileExplorer(),
 
-                  // Center Code Editor & Bottom Terminal Panel Stack
-                  Expanded(
-                    child: Column(
-                      children: [
-                        const Expanded(child: CodeEditor()),
-                        if (provider.isTerminalVisible) const TerminalPanel(),
-                      ],
-                    ),
+                      // Center Code Editor & Terminal
+                      Expanded(
+                        child: Column(
+                          children: [
+                            const Expanded(child: CodeEditor()),
+                            if (provider.isTerminalVisible) const TerminalPanel(),
+                          ],
+                        ),
+                      ),
+
+                      // Right AI Copilot Panel
+                      if (provider.isCopilotVisible) const AICopilotPanel(),
+                    ],
                   ),
-
-                  // Right AI Copilot Panel
-                  if (provider.isCopilotVisible) const AICopilotPanel(),
-                ],
-              ),
+                ),
+              ],
             ),
+
+            // ── Floating Sandbox Window overlay ──────────────────────
+            if (provider.isSandboxWindowOpen) const SandboxWindow(),
           ],
         ),
       ),
     );
   }
 }
+

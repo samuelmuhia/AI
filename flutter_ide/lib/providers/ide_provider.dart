@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../models/ide_models.dart';
 import '../services/backend_service.dart';
@@ -12,11 +13,19 @@ class IdeProvider extends ChangeNotifier {
   
   final List<ChatMessage> _chatMessages = [];
   bool _isAIBusy = false;
+  int _autocompleteContextLength = 4096;
 
   String _terminalLogs = 'Aura AI IDE Terminal Initialized.\nReady for code execution.\n\n';
   bool _isExecuting = false;
   bool _isBackendConnected = false;
   bool _isOllamaOnline = false;
+
+  // Sandbox State
+  SandboxResult? _lastSandboxResult;
+  SandboxStatus? _sandboxStatus;
+  String _sandboxLanguage = 'python';
+  String _sandboxCode = '';
+  bool _isSandboxRunning = false;
 
   // Antigravity Layout & Navigation State
   int _activeSidebarIndex = 0; // 0: Explorer, 1: Search, 2: Git, 3: Debug, 4: Extensions
@@ -24,6 +33,7 @@ class IdeProvider extends ChangeNotifier {
   bool _isCopilotVisible = true;
   bool _isTerminalVisible = true;
   String _activeTerminalTab = 'TERMINAL'; // TERMINAL, OUTPUT, PROBLEMS
+  bool _isSandboxWindowOpen = false;
   String _searchQuery = '';
 
   IdeProvider() {
@@ -39,21 +49,30 @@ class IdeProvider extends ChangeNotifier {
   String get selectedModel => _selectedModel;
   List<ChatMessage> get chatMessages => _chatMessages;
   bool get isAIBusy => _isAIBusy;
+  int get autocompleteContextLength => _autocompleteContextLength;
   String get terminalLogs => _terminalLogs;
   bool get isExecuting => _isExecuting;
   bool get isBackendConnected => _isBackendConnected;
   bool get isOllamaOnline => _isOllamaOnline;
+
+  SandboxResult? get lastSandboxResult => _lastSandboxResult;
+  SandboxStatus? get sandboxStatus => _sandboxStatus;
+  String get sandboxLanguage => _sandboxLanguage;
+  String get sandboxCode => _sandboxCode;
+  bool get isSandboxRunning => _isSandboxRunning;
 
   int get activeSidebarIndex => _activeSidebarIndex;
   bool get isSidebarVisible => _isSidebarVisible;
   bool get isCopilotVisible => _isCopilotVisible;
   bool get isTerminalVisible => _isTerminalVisible;
   String get activeTerminalTab => _activeTerminalTab;
+  bool get isSandboxWindowOpen => _isSandboxWindowOpen;
   String get searchQuery => _searchQuery;
 
   Future<void> _init() async {
     await checkSystemStatus();
     await refreshFileTree();
+    await fetchSandboxStatus();
 
     openFile('README.md', defaultContent: '''# Welcome to Aura AI IDE 🚀
 
@@ -132,6 +151,21 @@ Aura AI IDE is a modern, high-performance editor powered by:
   void setActiveTerminalTab(String tab) {
     _activeTerminalTab = tab;
     _isTerminalVisible = true;
+    notifyListeners();
+  }
+
+  void toggleSandboxWindow() {
+    _isSandboxWindowOpen = !_isSandboxWindowOpen;
+    notifyListeners();
+  }
+
+  void openSandboxWindow() {
+    _isSandboxWindowOpen = true;
+    notifyListeners();
+  }
+
+  void closeSandboxWindow() {
+    _isSandboxWindowOpen = false;
     notifyListeners();
   }
 
@@ -227,21 +261,106 @@ Aura AI IDE is a modern, high-performance editor powered by:
     }
   }
 
-  void _autoApplyCodeToEditor(String text) {
-    final codeBlockRegex = RegExp(r'```(?:\w+)?\n([\s\S]*?)```');
-    final match = codeBlockRegex.firstMatch(text);
-    final extractedCode = (match != null && match.group(1) != null) ? match.group(1)!.trim() : null;
+  void _autoApplyCodeToEditor(ChatMessage aiMsg) {
+    final text = aiMsg.content;
 
-    if (extractedCode != null && extractedCode.isNotEmpty) {
-      if (activeTab != null) {
-        updateActiveTabContent(extractedCode);
-      } else if (_openTabs.isNotEmpty) {
-        setActiveTab(0);
-        updateActiveTabContent(extractedCode);
-      } else {
-        openFile('main.py', defaultContent: extractedCode);
+    // Detect bash / terminal command blocks
+    final bashRegex = RegExp(r'```(?:bash|sh|shell|zsh)\n([\s\S]*?)```');
+    final bashMatch = bashRegex.firstMatch(text);
+    if (bashMatch != null && bashMatch.group(1) != null) {
+      final cmd = bashMatch.group(1)!.trim();
+      if (cmd.isNotEmpty) {
+        aiMsg.terminalCommand = cmd;
       }
     }
+
+    // Detect code blocks (excluding bash)
+    final codeBlockRegex = RegExp(r'```(?:([a-zA-Z0-9_+#.-]+))?\n([\s\S]*?)```');
+    final matches = codeBlockRegex.allMatches(text);
+
+    String? codeToApply;
+    for (final m in matches) {
+      final lang = (m.group(1) ?? '').toLowerCase().trim();
+      if (['bash', 'sh', 'shell', 'zsh'].contains(lang)) {
+        continue;
+      }
+      final block = m.group(2)?.trim();
+      if (block != null && block.isNotEmpty) {
+        codeToApply = block;
+        break;
+      }
+    }
+
+    // Fallback if only untagged block exists and not bash
+    if (codeToApply == null && matches.isNotEmpty) {
+      final first = matches.first;
+      final lang = (first.group(1) ?? '').toLowerCase().trim();
+      if (!['bash', 'sh', 'shell', 'zsh'].contains(lang)) {
+        codeToApply = first.group(2)?.trim();
+      }
+    }
+
+    if (codeToApply != null && codeToApply.isNotEmpty) {
+      if (activeTab != null) {
+        activeTab!.previousContent = activeTab!.content;
+        updateActiveTabContent(codeToApply);
+        aiMsg.appliedFile = activeTab!.path;
+        aiMsg.appliedCode = codeToApply;
+        aiMsg.hasApplied = true;
+        appendTerminalLog('[Agent] Changes applied to ${activeTab!.title} in editor.\n');
+      } else if (_openTabs.isNotEmpty) {
+        setActiveTab(0);
+        activeTab!.previousContent = activeTab!.content;
+        updateActiveTabContent(codeToApply);
+        aiMsg.appliedFile = activeTab!.path;
+        aiMsg.appliedCode = codeToApply;
+        aiMsg.hasApplied = true;
+        appendTerminalLog('[Agent] Changes applied to ${activeTab!.title} in editor.\n');
+      } else {
+        openFile('main.py', defaultContent: codeToApply);
+        aiMsg.appliedFile = 'main.py';
+        aiMsg.appliedCode = codeToApply;
+        aiMsg.hasApplied = true;
+        appendTerminalLog('[Agent] Created main.py and applied code in editor.\n');
+      }
+    }
+
+    if (aiMsg.terminalCommand != null) {
+      appendTerminalLog('[Agent] Command ready for terminal: ${aiMsg.terminalCommand}\n');
+    }
+
+    notifyListeners();
+  }
+
+  void revertActiveTab() {
+    if (activeTab != null && activeTab!.previousContent != null) {
+      final temp = activeTab!.content;
+      activeTab!.content = activeTab!.previousContent!;
+      activeTab!.previousContent = temp;
+      activeTab!.isDirty = (activeTab!.content != activeTab!.originalContent);
+      appendTerminalLog('[Agent] Reverted changes in ${activeTab!.title}.\n');
+      notifyListeners();
+    }
+  }
+
+  Future<void> runTerminalCommand(String command) async {
+    if (_isExecuting) return;
+    _isExecuting = true;
+    _isTerminalVisible = true;
+    _activeTerminalTab = 'TERMINAL';
+    appendTerminalLog('\$ $command\n');
+    notifyListeners();
+
+    final result = await BackendService.runCode(command: command);
+    if (result.stdout.isNotEmpty) {
+      appendTerminalLog(result.stdout);
+    }
+    if (result.stderr.isNotEmpty) {
+      appendTerminalLog('ERROR:\n${result.stderr}');
+    }
+    appendTerminalLog('Process exited with code ${result.exitCode}.\n\n');
+    _isExecuting = false;
+    notifyListeners();
   }
 
   Future<void> sendChatMessage(String prompt) async {
@@ -255,31 +374,151 @@ Aura AI IDE is a modern, high-performance editor powered by:
     );
 
     _chatMessages.add(userMsg);
-    _isAIBusy = true;
-    notifyListeners();
-
-    final responseContent = await BackendService.aiChat(
-      model: _selectedModel,
-      messages: _chatMessages,
-      activeFile: activeTab?.path,
-      activeCode: activeTab?.content,
-      openFiles: _openTabs.map((t) => t.path).toList(),
-      terminalContext: _terminalLogs,
-    );
-
-    _autoApplyCodeToEditor(responseContent);
 
     final aiMsg = ChatMessage(
       id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
       role: 'assistant',
-      content: responseContent,
+      content: '',
       timestamp: DateTime.now(),
       model: _selectedModel,
     );
 
     _chatMessages.add(aiMsg);
-    _isAIBusy = false;
+    _isAIBusy = true;
     notifyListeners();
+
+    try {
+      final stream = BackendService.aiAgentStream(
+        model: _selectedModel,
+        messages: _chatMessages.sublist(0, _chatMessages.length - 1),
+        activeFile: activeTab?.path,
+        activeCode: activeTab?.content,
+        openFiles: _openTabs.map((t) => t.path).toList(),
+        terminalContext: _terminalLogs,
+        contextLength: _autocompleteContextLength,
+      );
+
+      await for (final event in stream) {
+        if (event.type == 'chunk' && event.chunk != null) {
+          aiMsg.content += event.chunk!;
+          notifyListeners();
+        } else if (event.type == 'action_start') {
+          final action = AgentAction(
+            id: DateTime.now().millisecondsSinceEpoch.toString(),
+            tool: event.tool ?? 'action',
+            args: event.args ?? {},
+            status: 'running',
+          );
+          aiMsg.actions.add(action);
+          notifyListeners();
+        } else if (event.type == 'action_result') {
+          AgentAction? act;
+          for (final a in aiMsg.actions.reversed) {
+            if (a.tool == event.tool && a.status == 'running') {
+              act = a;
+              break;
+            }
+          }
+          if (act == null) {
+            act = AgentAction(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+              tool: event.tool ?? 'action',
+              args: event.args ?? {},
+            );
+            aiMsg.actions.add(act);
+          }
+          act.status = event.status ?? 'success';
+          act.output = event.result != null ? jsonEncode(event.result) : null;
+
+          // React to tool outcomes across the IDE
+          final tool = (event.tool ?? '').toLowerCase();
+          if (tool == 'create_file' || tool == 'modify_file' || tool == 'write_file') {
+            final path = event.args?['path']?.toString() ?? event.args?['file']?.toString();
+            await refreshFileTree();
+            if (path != null) {
+              CodeTab? existingTab;
+              for (final t in _openTabs) {
+                if (t.path == path) {
+                  existingTab = t;
+                  break;
+                }
+              }
+              if (existingTab != null) {
+                final newContent = await BackendService.readFile(path);
+                existingTab.content = newContent;
+                existingTab.originalContent = newContent;
+                existingTab.isDirty = false;
+              } else {
+                await openFile(path);
+              }
+            }
+          } else if (tool == 'create_folder' || tool == 'delete_file') {
+            await refreshFileTree();
+          }
+          notifyListeners();
+        } else if (event.type == 'action_log' && event.log != null) {
+          appendTerminalLog(event.log!);
+          _isTerminalVisible = true;
+          _activeTerminalTab = 'TERMINAL';
+          notifyListeners();
+        } else if (event.type == 'error' && event.error != null) {
+          aiMsg.content += '\n[Agent Error: ${event.error}]';
+          notifyListeners();
+        }
+      }
+
+      _autoApplyCodeToEditor(aiMsg);
+    } catch (e) {
+      aiMsg.content = 'AI Stream Error: $e';
+    } finally {
+      _isAIBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> gitCommit(String message) async {
+    if (message.trim().isEmpty) return;
+    appendTerminalLog('--- Git Commit: "$message" ---\n');
+    _isTerminalVisible = true;
+    _activeTerminalTab = 'TERMINAL';
+    notifyListeners();
+
+    final res = await BackendService.gitCommit(message);
+    if (res['output'] != null) {
+      appendTerminalLog(res['output'] + '\n');
+    }
+    notifyListeners();
+  }
+
+  Future<void> gitPush() async {
+    appendTerminalLog('--- Git Push to GitHub ---\n');
+    _isTerminalVisible = true;
+    _activeTerminalTab = 'TERMINAL';
+    notifyListeners();
+
+    final res = await BackendService.gitPush();
+    if (res['output'] != null) {
+      appendTerminalLog(res['output'] + '\n');
+    }
+    notifyListeners();
+  }
+
+  Future<void> setAutocompleteContextLength(int length) async {
+    _autocompleteContextLength = length;
+    notifyListeners();
+    await BackendService.setContextLength(length);
+    appendTerminalLog('Context Length set to $length tokens.\n');
+  }
+
+  Future<String> getAutocomplete(String prefix, {String? suffix}) async {
+    if (prefix.trim().isEmpty) return '';
+    return await BackendService.autocomplete(
+      prefix: prefix,
+      suffix: suffix,
+      filePath: activeTab?.path,
+      model: _selectedModel,
+      contextLength: _autocompleteContextLength,
+    );
   }
 
   Future<void> aiExplainSelectedCode() async {
@@ -310,15 +549,16 @@ Aura AI IDE is a modern, high-performance editor powered by:
 
     final refactored = await BackendService.aiRefactorCode(_selectedModel, activeTab!.content, instruction: instruction);
 
-    _autoApplyCodeToEditor(refactored);
-
-    _chatMessages.add(ChatMessage(
+    final aiMsg = ChatMessage(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       role: 'assistant',
-      content: refactored,
+      content: 'Refactored `${activeTab!.title}`${instruction != null && instruction.isNotEmpty ? " ($instruction)" : ""}.\n\n$refactored',
       timestamp: DateTime.now(),
       model: _selectedModel,
-    ));
+    );
+
+    _chatMessages.add(aiMsg);
+    _autoApplyCodeToEditor(aiMsg);
 
     _isAIBusy = false;
     notifyListeners();
@@ -369,6 +609,89 @@ Aura AI IDE is a modern, high-performance editor powered by:
 
   void clearTerminal() {
     _terminalLogs = 'Terminal cleared.\n';
+    notifyListeners();
+  }
+
+  void setSandboxLanguage(String lang) {
+    _sandboxLanguage = lang;
+    notifyListeners();
+  }
+
+  void setSandboxCode(String code) {
+    _sandboxCode = code;
+    notifyListeners();
+  }
+
+  Future<void> fetchSandboxStatus() async {
+    _sandboxStatus = await BackendService.getSandboxStatus();
+    notifyListeners();
+  }
+
+  Future<void> runActiveInSandbox({String? customCode, String? customLang}) async {
+    if (_isSandboxRunning) return;
+    _isSandboxRunning = true;
+    _isSandboxWindowOpen = true; // auto-open sandbox window when running
+    notifyListeners();
+
+    String lang = customLang ?? _sandboxLanguage;
+    String code = customCode ?? '';
+
+    if (code.isEmpty) {
+      if (activeTab != null) {
+        code = activeTab!.content;
+        final pathLower = activeTab!.path.toLowerCase();
+        if (pathLower.endsWith('.py')) {
+          lang = 'python';
+        } else if (pathLower.endsWith('.js') || pathLower.endsWith('.ts')) {
+          lang = 'javascript';
+        } else if (pathLower.endsWith('.html') || pathLower.endsWith('.htm')) {
+          lang = 'html';
+        } else if (pathLower.endsWith('.sh') || pathLower.endsWith('.bash')) {
+          lang = 'shell';
+        } else if (pathLower.endsWith('.c') || pathLower.endsWith('.cpp') || pathLower.endsWith('.h')) {
+          lang = 'c';
+        } else if (pathLower.endsWith('.dart')) {
+          lang = 'dart';
+        }
+      } else if (_sandboxCode.isNotEmpty) {
+        code = _sandboxCode;
+      } else {
+        code = lang == 'javascript'
+            ? 'console.log("Hello from Aura Sandbox!");'
+            : lang == 'html'
+                ? '<h1>Hello from Aura Sandbox</h1>'
+                : 'print("Hello from Aura Sandbox!")';
+      }
+    }
+
+    _sandboxLanguage = lang;
+    appendTerminalLog('[Sandbox] Executing $lang code in isolated sandbox...\n');
+
+    final res = await BackendService.runInSandbox(
+      code: code,
+      language: lang,
+    );
+
+    _lastSandboxResult = res;
+    _isSandboxRunning = false;
+    appendTerminalLog('[Sandbox] Finished with status: ${res.status} (exit ${res.exitCode}, ${res.durationMs}ms, ${res.memoryMb}MB)\n');
+    await fetchSandboxStatus();
+    notifyListeners();
+  }
+
+  Future<void> resetSandbox() async {
+    final res = await BackendService.resetSandbox();
+    _lastSandboxResult = null;
+    appendTerminalLog('[Sandbox] Reset: ${res['message'] ?? 'Cleaned'}\n');
+    await fetchSandboxStatus();
+    notifyListeners();
+  }
+
+  Future<void> installSandboxPackage(String packageName, {String language = 'python'}) async {
+    appendTerminalLog('[Sandbox] Installing $packageName for $language...\n');
+    final res = await BackendService.installSandboxPackage(packageName, language: language);
+    appendTerminalLog('[Sandbox] ${res['stdout'] ?? res['message'] ?? 'Done'}\n');
+    await fetchSandboxStatus();
     notifyListeners();
   }
 }
