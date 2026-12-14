@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/ide_provider.dart';
 import '../theme/ide_theme.dart';
@@ -53,10 +54,14 @@ class _CodeEditorState extends State<CodeEditor> {
       }
     }
 
-    return Container(
-      color: IdeTheme.bgEditor,
-      child: Column(
-        children: [
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => provider.saveActiveTab(),
+      },
+      child: Container(
+        color: IdeTheme.bgEditor,
+        child: Column(
+          children: [
           // Tab Bar
           Container(
             height: 38,
@@ -105,15 +110,31 @@ class _CodeEditorState extends State<CodeEditor> {
                     },
                   ),
                 ),
-                // Tab Actions: New File & Split View
+                // Tab Actions: Save, Run in Sandbox, AI Explain, New File
+                if (activeTab != null) ...[
+                  IconButton(
+                    icon: Icon(
+                      Icons.save_outlined,
+                      size: 14,
+                      color: activeTab.isDirty ? IdeTheme.accentGold : IdeTheme.textMuted,
+                    ),
+                    tooltip: 'Save File (Ctrl+S)',
+                    onPressed: () => provider.saveActiveTab(),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.play_circle_outline, size: 15, color: IdeTheme.accentEmerald),
+                    tooltip: 'Run Active File in Sandbox',
+                    onPressed: provider.isSandboxRunning ? null : () => provider.runActiveInSandbox(),
+                  ),
+                ],
                 IconButton(
                   icon: const Icon(Icons.add, size: 14, color: IdeTheme.textMuted),
                   tooltip: 'New File',
                   onPressed: () => provider.openFile('untitled.py', defaultContent: '# New script\n'),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.splitscreen, size: 14, color: IdeTheme.textMuted),
-                  tooltip: 'Split Editor',
+                  icon: const Icon(Icons.auto_awesome, size: 14, color: IdeTheme.accentGold),
+                  tooltip: 'Explain Active File with Ollama AI',
                   onPressed: () => provider.aiExplainSelectedCode(),
                 ),
                 const SizedBox(width: 4),
@@ -233,6 +254,7 @@ class _CodeEditorState extends State<CodeEditor> {
           ),
         ],
       ),
+    ),
     );
   }
 

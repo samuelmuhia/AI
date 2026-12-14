@@ -26,7 +26,7 @@ class FileExplorer extends StatelessWidget {
               _buildActivityIcon(context, 1, Icons.search, 'Search Files'),
               _buildActivityIcon(context, 2, Icons.alt_route, 'Source Control (Git)'),
               _buildActivityIcon(context, 3, Icons.bug_report_outlined, 'Run & Debug'),
-              _buildActivityIcon(context, 4, Icons.grid_view_outlined, 'Extensions'),
+              _buildActivityIcon(context, 4, Icons.shield_outlined, 'Sandbox & Security'),
               const Spacer(),
               InkWell(
                 onTap: () => _showSettingsDialog(context),
@@ -109,7 +109,7 @@ class FileExplorer extends StatelessWidget {
       case 3:
         return 'Run & Debug';
       case 4:
-        return 'Extensions';
+        return 'Sandbox';
       default:
         return 'Project';
     }
@@ -235,7 +235,24 @@ class FileExplorer extends StatelessWidget {
     );
   }
 
+  List<FileNode> _flattenFiles(List<FileNode> nodes) {
+    final out = <FileNode>[];
+    for (final n in nodes) {
+      if (n.isDirectory) {
+        if (n.children != null) out.addAll(_flattenFiles(n.children!));
+      } else {
+        out.add(n);
+      }
+    }
+    return out;
+  }
+
   Widget _buildSearchView(BuildContext context, IdeProvider provider) {
+    final allFiles = _flattenFiles(provider.fileTree);
+    final query = provider.searchQuery.toLowerCase();
+    final filtered = allFiles
+        .where((f) => query.isEmpty || f.path.toLowerCase().contains(query))
+        .toList();
     return Padding(
       padding: const EdgeInsets.all(10),
       child: Column(
@@ -256,11 +273,11 @@ class FileExplorer extends StatelessWidget {
           const SizedBox(height: 12),
           Expanded(
             child: ListView(
-              children: provider.fileTree
-                  .where((f) => provider.searchQuery.isEmpty || f.name.toLowerCase().contains(provider.searchQuery.toLowerCase()))
+              children: filtered
                   .map((f) => ListTile(
                         dense: true,
                         title: Text(f.name, style: const TextStyle(fontSize: 12, color: IdeTheme.textMain)),
+                        subtitle: Text(f.path, style: const TextStyle(fontSize: 10, color: IdeTheme.textMuted), overflow: TextOverflow.ellipsis),
                         onTap: () => provider.openFile(f.path),
                       ))
                   .toList(),
@@ -301,7 +318,10 @@ class FileExplorer extends StatelessWidget {
             ),
           ),
           ElevatedButton(
-            onPressed: () => provider.saveActiveTab(),
+            onPressed: () async {
+              await provider.saveActiveTab();
+              await provider.gitCommit('Update from Aura AI IDE');
+            },
             style: ElevatedButton.styleFrom(backgroundColor: IdeTheme.accentGold, minimumSize: const Size.fromHeight(32)),
             child: const Text('Commit Changes', style: TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
           ),
@@ -330,16 +350,24 @@ class FileExplorer extends StatelessWidget {
   }
 
   Widget _buildExtensionsView(BuildContext context, IdeProvider provider) {
+    final status = provider.sandboxStatus;
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Installed Extensions', style: TextStyle(fontSize: 12, color: IdeTheme.textMain, fontWeight: FontWeight.bold)),
+          const Text('Built-in Runtimes (No 3rd-Party Extensions)', style: TextStyle(fontSize: 12, color: IdeTheme.textMain, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          _buildExtItem('Python Language Server', 'v3.12', true),
-          _buildExtItem('Dart / Flutter SDK', 'v3.44', true),
-          _buildExtItem('Ollama AI Backend', 'v1.2', provider.isOllamaOnline),
+          _buildExtItem('Python 3 Sandbox', status?.isolationBackend ?? 'isolated', true),
+          _buildExtItem('Node.js Sandbox', status?.isolationBackend ?? 'isolated', true),
+          _buildExtItem('Local Ollama AI', 'http://localhost:11434', provider.isOllamaOnline),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            onPressed: () => provider.openSandboxWindow(),
+            icon: const Icon(Icons.analytics_outlined, size: 14, color: Colors.black),
+            label: const Text('Open Sandbox & Benchmarks', style: TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(backgroundColor: IdeTheme.accentEmerald, minimumSize: const Size.fromHeight(32)),
+          ),
         ],
       ),
     );

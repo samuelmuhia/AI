@@ -26,6 +26,8 @@ flutter_ide/.dart_tool/
 .vscode/
 .DS_Store
 
-# Aura Isolated Sandbox
+# Aura Isolated Sandbox & Shared Package Cache
 .aura_sandbox/
+.cas_cache/
+workspace/.devex_tmp/
 

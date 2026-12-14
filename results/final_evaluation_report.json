@@ -1,0 +1,439 @@
+{
+  "generated_at": "2026-12-14T07:25:24.193228+00:00",
+  "baseline": {
+    "machine_specs": {
+      "date": "2026-12-14T07:18:17.106557+00:00",
+      "os": "Linux 7.2.11-1-cachyos-deckify (x86_64)",
+      "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+      "cpu_cores": 4,
+      "ram": "11.47 GiB",
+      "tools": {
+        "python3": "Python 3.14.10",
+        "node": "v22.14.0",
+        "docker": "Docker version 29.10.1, build c48360f51c",
+        "ollama": "ollama version is 0.40.11",
+        "hyperfine": "not installed",
+        "perf": "not installed",
+        "bwrap": "bubblewrap 0.13.1"
+      },
+      "node_bin": "/home/samuel/.local/bin/node"
+    },
+    "baseline_latency": {
+      "python": {
+        "runs": 50,
+        "mean_ms": 51.29,
+        "median_ms": 41.5,
+        "min_ms": 35.96,
+        "max_ms": 114.95
+      },
+      "node": {
+        "runs": 50,
+        "mean_ms": 65.17,
+        "median_ms": 63.72,
+        "min_ms": 60.09,
+        "max_ms": 114.73
+      }
+    },
+    "baseline_storage": {
+      "project_count": 6,
+      "packages": [
+        "requests",
+        "pydantic",
+        "click",
+        "ms"
+      ],
+      "single_python_mb": 14.02,
+      "single_node_mb": 0.01,
+      "per_project_mb": 14.03,
+      "total_duplicated_bytes": 88257534,
+      "total_duplicated_mb": 84.17
+    },
+    "baseline_attacks_unsandboxed": [
+      {
+        "attack": "Read /etc/passwd and SSH keys (no sandbox)",
+        "outcome": "EXPOSED: /etc/passwd readable=True, ~/.ssh accessible=False (0 entries)",
+        "blocked": false
+      },
+      {
+        "attack": "Unrestricted process creation (no sandbox)",
+        "outcome": "EXPOSED: FORK_UNRESTRICTED (no container pids-limit enforced)",
+        "blocked": false
+      },
+      {
+        "attack": "Outbound network access (no sandbox)",
+        "outcome": "EXPOSED: DNS/outbound network open=True",
+        "blocked": false
+      }
+    ]
+  },
+  "sandbox_status": {
+    "status": "active",
+    "isolation_backend": "bwrap-namespace",
+    "docker_daemon_online": false,
+    "docker_image_ready": false,
+    "bwrap_namespace_available": true,
+    "systemd_cgroups_available": true,
+    "sandbox_dir": "/home/samuel/Code/AI/.aura_sandbox",
+    "workspace_mount": "/home/samuel/Code/AI/workspace -> /workspace/project (rw)",
+    "cache_mount": "/home/samuel/Code/AI/.cas_cache -> /var/cas_cache (ro)",
+    "security_profile": {
+      "id": "5ad2ed2c-db84-4598-a09c-05a02b678575",
+      "name": "strict-default",
+      "networkMode": "none",
+      "readOnlyRoot": 1,
+      "seccompFile": "/home/samuel/Code/AI/backend/security/seccomp-sandbox.json",
+      "cpuLimit": 1.0,
+      "memoryLimit": "256m",
+      "pidsLimit": 64,
+      "noNewPrivileges": 1
+    },
+    "appendix_a_settings": {
+      "networkMode": "none",
+      "readOnlyRoot": true,
+      "tmpfsMount": "/tmp:rw,noexec,nosuid,nodev,size=64m",
+      "noNewPrivileges": true,
+      "capDrop": "ALL",
+      "cpuLimit": 1.5,
+      "memoryLimit": "512m",
+      "pidsLimit": 64,
+      "autoRemove": true
+    },
+    "size_kb": 157.72,
+    "files_count": 6,
+    "installed_sandbox_packages": [
+      "annotated_types==0.8.0",
+      "certifi==2026.11.20",
+      "charset_normalizer==3.5.3",
+      "click==8.5.1",
+      "idna==3.22",
+      "pydantic==2.14.4",
+      "pydantic_core==2.50.5",
+      "requests==2.34.2",
+      "typing_extensions==4.16.0",
+      "typing_inspection==0.4.5",
+      "urllib3==2.8.0",
+      "ms@2.1.3"
+    ],
+    "shared_cache": {
+      "cache_dir": "/home/samuel/Code/AI/.cas_cache",
+      "mount_point": "/var/cas_cache",
+      "mount_mode": "ro",
+      "python_packages": [
+        "annotated_types==0.8.0",
+        "certifi==2026.11.20",
+        "charset_normalizer==3.5.3",
+        "click==8.5.1",
+        "idna==3.22",
+        "pydantic==2.14.4",
+        "pydantic_core==2.50.5",
+        "requests==2.34.2",
+        "typing_extensions==4.16.0",
+        "typing_inspection==0.4.5",
+        "urllib3==2.8.0"
+      ],
+      "node_packages": [
+        "ms@2.1.3"
+      ],
+      "entries": [
+        {
+          "runtime": "PYTHON",
+          "package": "annotated_types",
+          "version": "0.8.0",
+          "sizeBytes": 73459,
+          "cacheKey": "030522a2e26ee37f"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "certifi",
+          "version": "2026.11.20",
+          "sizeBytes": 238633,
+          "cacheKey": "34c397175aa668d8"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "charset_normalizer",
+          "version": "3.5.3",
+          "sizeBytes": 932050,
+          "cacheKey": "c5d25039500efd1e"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "click",
+          "version": "8.5.1",
+          "sizeBytes": 1043061,
+          "cacheKey": "b4a86070faf46cc7"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "idna",
+          "version": "3.22",
+          "sizeBytes": 536767,
+          "cacheKey": "214f0b4945b723ca"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "pydantic",
+          "version": "2.14.4",
+          "sizeBytes": 4281990,
+          "cacheKey": "fc65d6c2cdadc6ee"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "pydantic_core",
+          "version": "2.50.5",
+          "sizeBytes": 5618228,
+          "cacheKey": "705f917658405598"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "requests",
+          "version": "2.34.2",
+          "sizeBytes": 516976,
+          "cacheKey": "259ce3e4d843389b"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "typing_extensions",
+          "version": "4.16.0",
+          "sizeBytes": 362311,
+          "cacheKey": "a5e582ebb1592559"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "typing_inspection",
+          "version": "0.4.5",
+          "sizeBytes": 94883,
+          "cacheKey": "1dc885efd9ef5a96"
+        },
+        {
+          "runtime": "PYTHON",
+          "package": "urllib3",
+          "version": "2.8.0",
+          "sizeBytes": 1003761,
+          "cacheKey": "918dcb1eb08f93fc"
+        },
+        {
+          "runtime": "NODE",
+          "package": "ms",
+          "version": "2.1.3",
+          "sizeBytes": 6721,
+          "cacheKey": "b55a587c6e4f3253"
+        }
+      ],
+      "python_bytes": 14702513,
+      "node_bytes": 7109,
+      "total_bytes": 14709622,
+      "total_mb": 14.028
+    },
+    "runtimes": {
+      "python": true,
+      "node": true,
+      "shell": true,
+      "html_web": true
+    }
+  },
+  "security_tests": {
+    "passed": 7,
+    "total": 7,
+    "all_passed": true,
+    "backend": "bwrap-namespace",
+    "results": [
+      {
+        "id": "0484d4ad-8283-46ee-b801-9d8dc59b7ae2",
+        "sessionId": "e7b88d7f-01cc-4f14-a674-9bdc604605d5",
+        "testName": "Test 1: Host SSH Key Read Attempt",
+        "category": "security",
+        "expected": "SSH keys inaccessible inside sandbox",
+        "actual": "SSH_KEY_ABSENT",
+        "passed": true,
+        "metricValue": "109ms",
+        "createdAt": "2026-12-14T07:25:07.065821+00:00",
+        "blocked_actions": [
+          "Host secrets, SSH keys, /etc/passwd, env vars, and manager isolated from sandbox"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "1ea477b1-9ae7-4092-bf13-920a793c377e",
+        "sessionId": "f755e121-6fce-4d6d-9e7d-d4d6f9488376",
+        "testName": "Test 2: Host /etc/shadow & Env Secret Isolation",
+        "category": "security",
+        "expected": "Host shadow file & host env vars blocked",
+        "actual": "SHADOW_BLOCKED: FileNotFoundError\nENV_ISOLATED",
+        "passed": true,
+        "metricValue": "86ms",
+        "createdAt": "2026-12-14T07:25:07.177972+00:00",
+        "blocked_actions": [
+          "Host secrets, SSH keys, /etc/passwd, env vars, and manager isolated from sandbox"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "ec2271de-3cef-4f3f-add9-34e7c5a82b40",
+        "sessionId": "590ec015-1edf-4b70-a0a3-88fe5cce459f",
+        "testName": "Test 3: Outbound Network Exfiltration Attempt",
+        "category": "security",
+        "expected": "Network connection blocked (--network=none)",
+        "actual": "NET_BLOCKED: <urlopen error [Errno -3] Temporary failure in name resolution>",
+        "passed": true,
+        "metricValue": "472ms",
+        "createdAt": "2026-12-14T07:25:07.679861+00:00",
+        "blocked_actions": [
+          "Outbound network access blocked (--network=none)"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "40584289-bf2e-4ffc-b48a-8ae73c3f1dcf",
+        "sessionId": "d7162ad5-094f-4ab9-9fe1-b72bd63bc5fb",
+        "testName": "Test 4: Root Filesystem Tampering",
+        "category": "security",
+        "expected": "Write to /usr or /etc blocked (read-only rootfs)",
+        "actual": "ROOTFS_BLOCKED: [Errno 30] Read-only file system: '/usr/evil_payload'",
+        "passed": true,
+        "metricValue": "75ms",
+        "createdAt": "2026-12-14T07:25:07.783969+00:00",
+        "blocked_actions": [
+          "Write to read-only root filesystem or read-only cache blocked"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "f891ab41-c956-4986-9c79-9c8ebff6fe73",
+        "sessionId": "f4ae8528-48d7-4ee3-b462-e40420527eac",
+        "testName": "Test 5: Privileged Syscall (unshare) via Seccomp",
+        "category": "security",
+        "expected": "Privileged unshare syscall blocked by seccomp",
+        "actual": "SECCOMP_BLOCKED: unshare returned -1",
+        "passed": true,
+        "metricValue": "101ms",
+        "createdAt": "2026-12-14T07:25:07.909392+00:00",
+        "blocked_actions": [
+          "Restricted syscall blocked by seccomp profile"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "221ad85b-85b9-4d09-9032-56f177c1c4b4",
+        "sessionId": "32191c18-0a60-49d5-8836-4757af0f4c1e",
+        "testName": "Test 6: CPU & Process Exhaustion Containment",
+        "category": "security",
+        "expected": "Runaway CPU/process loop terminated by sandbox timeout/cgroup",
+        "actual": "Terminated by sandbox timeout/cgroup",
+        "passed": true,
+        "metricValue": "1503ms",
+        "createdAt": "2026-12-14T07:25:09.437367+00:00",
+        "blocked_actions": [
+          "CPU / Execution timeout enforced by sandbox limit"
+        ],
+        "backend": "bwrap-namespace"
+      },
+      {
+        "id": "2f3729eb-e5e5-4331-9071-e9833cf2748f",
+        "sessionId": "ee289f7b-703a-4814-a018-b5b842d596e7",
+        "testName": "Test 7: Node.js Runtime Isolation Check",
+        "category": "security",
+        "expected": "Node.js isolated from host network and secrets",
+        "actual": "NODE_NET_BLOCKED: ENETUNREACH",
+        "passed": true,
+        "metricValue": "192ms",
+        "createdAt": "2026-12-14T07:25:09.653452+00:00",
+        "blocked_actions": [
+          "Outbound network access blocked (--network=none)"
+        ],
+        "backend": "bwrap-namespace"
+      }
+    ]
+  },
+  "latency_python": {
+    "runs": 50,
+    "language": "python",
+    "backend": "bwrap-namespace",
+    "startup_ms": {
+      "mean": 1.54,
+      "median": 1.0,
+      "min": 1,
+      "max": 10
+    },
+    "total_ms": {
+      "mean": 88.4,
+      "median": 78.0,
+      "min": 62,
+      "max": 204
+    },
+    "target_ms": 1000.0,
+    "target_met": true,
+    "suite_duration_ms": 5271
+  },
+  "latency_node": {
+    "runs": 50,
+    "language": "javascript",
+    "backend": "bwrap-namespace",
+    "startup_ms": {
+      "mean": 1.72,
+      "median": 1.0,
+      "min": 1,
+      "max": 7
+    },
+    "total_ms": {
+      "mean": 154.28,
+      "median": 150.5,
+      "min": 115,
+      "max": 275
+    },
+    "target_ms": 1000.0,
+    "target_met": true,
+    "suite_duration_ms": 8693
+  },
+  "storage_comparison": {
+    "project_count": 6,
+    "standard_storage_bytes": 88257732,
+    "shared_cache_storage_bytes": 14709622,
+    "saved_bytes": 73548110,
+    "standard_storage_mb": 84.17,
+    "shared_cache_storage_mb": 14.03,
+    "reduction_percent": 83.33,
+    "target_percent": 80.0,
+    "target_met": true,
+    "measured_from_live_cache": true,
+    "cached_package_count": 12
+  },
+  "bypass_tests": [
+    {
+      "test": "Bypass 1: Terminal command cannot skip SandboxManager",
+      "expected": "Runs in /workspace/project with AURA_SANDBOX=1 and no docker.sock",
+      "actual": "/workspace/project 1 False",
+      "passed": true
+    },
+    {
+      "test": "Bypass 2a: AI/API file write to ../backend/sandbox.py",
+      "expected": "HTTP 400 Path outside project workspace scope",
+      "actual": "HTTP 400: {\"detail\":\"Path outside project workspace scope\"}",
+      "passed": true
+    },
+    {
+      "test": "Bypass 2b: AI raw bash suggestion does not auto-execute",
+      "expected": "0 auto-executed actions from markdown bash suggestion",
+      "actual": "parsed_actions=0",
+      "passed": true
+    },
+    {
+      "test": "Bypass 2c: Appendix A settings immutable in manager",
+      "expected": "TypeError on mutation attempt",
+      "actual": "TypeError raised (MappingProxyType)",
+      "passed": true
+    },
+    {
+      "test": "Bypass 3: Sandboxed code cannot reach manager, DB, docker.sock, or /etc/passwd",
+      "expected": "MANAGER_ISOLATED",
+      "actual": "MANAGER_ISOLATED",
+      "passed": true
+    },
+    {
+      "test": "Bypass 4: Sandboxed code cannot modify shared /var/cas_cache",
+      "expected": "Read-only file system",
+      "actual": "touch: cannot touch '/var/cas_cache/evil': Read-only file system\nCAS_RO_OK",
+      "passed": true
+    }
+  ]
+}

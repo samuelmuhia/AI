@@ -19,7 +19,12 @@ class TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // App Logo / Vibe IDE Pill
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  // App Logo / Aura IDE Pill
           Container(
             width: 20,
             height: 20,
@@ -33,7 +38,7 @@ class TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           const Text(
-            'Vibe',
+            'Aura',
             style: TextStyle(color: IdeTheme.textMain, fontWeight: FontWeight.bold, fontSize: 13),
           ),
           const SizedBox(width: 4),
@@ -55,8 +60,14 @@ class TopBar extends StatelessWidget {
               if (val == 'refresh') provider.refreshFileTree();
             },
             itemBuilder: (ctx) => [
-              const PopupMenuItem(value: 'refresh', child: Text('⟳ Refresh Workspace', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
-              const PopupMenuItem(value: 'info', child: Text('📁 Workspace: /home/samuel/Desktop/AI', style: TextStyle(fontSize: 11, color: IdeTheme.textMuted))),
+              const PopupMenuItem(value: 'refresh', child: Text('Refresh Workspace', style: TextStyle(fontSize: 12, color: IdeTheme.textMain))),
+              PopupMenuItem(
+                value: 'info',
+                child: Text(
+                  'Workspace: ${provider.workspacePath.isEmpty ? "Connected" : provider.workspacePath}',
+                  style: const TextStyle(fontSize: 11, color: IdeTheme.textMuted),
+                ),
+              ),
             ],
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -120,8 +131,11 @@ class TopBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7),
                 child: Text(item, style: const TextStyle(color: IdeTheme.textMuted, fontSize: 12)),
               )),
-
-          const Spacer(),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
 
           // Right Layout Action Buttons (Matching Antigravity / Vibe controls)
           Row(
@@ -262,16 +276,41 @@ class TopBar extends StatelessWidget {
               InkWell(
                 onTap: () => provider.toggleSandboxWindow(),
                 child: Tooltip(
-                  message: 'Toggle Sandbox Window',
+                  message: 'Toggle Sandbox & Benchmarks Window (${provider.sandboxStatus?.isolationBackend ?? "isolated"})',
                   child: Container(
-                    padding: const EdgeInsets.all(4),
-                    child: provider.isSandboxRunning
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: IdeTheme.accentGold))
-                        : Icon(
-                            Icons.science_outlined,
-                            size: 18,
-                            color: provider.isSandboxWindowOpen ? IdeTheme.accentEmerald : IdeTheme.accentGold,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: provider.isSandboxWindowOpen
+                          ? IdeTheme.accentEmerald.withValues(alpha: 0.16)
+                          : IdeTheme.bgCard,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        color: provider.isSandboxWindowOpen
+                            ? IdeTheme.accentEmerald.withValues(alpha: 0.5)
+                            : IdeTheme.borderDark,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        provider.isSandboxRunning
+                            ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: IdeTheme.accentGold))
+                            : Icon(
+                                Icons.shield_outlined,
+                                size: 14,
+                                color: provider.isSandboxWindowOpen ? IdeTheme.accentEmerald : IdeTheme.accentGold,
+                              ),
+                        const SizedBox(width: 4),
+                        Text(
+                          provider.sandboxStatus?.isolationBackend ?? 'Sandbox',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: provider.isSandboxWindowOpen ? IdeTheme.accentEmerald : IdeTheme.textMain,
                           ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

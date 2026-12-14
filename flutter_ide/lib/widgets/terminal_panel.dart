@@ -3,15 +3,39 @@ import 'package:provider/provider.dart';
 import '../providers/ide_provider.dart';
 import '../theme/ide_theme.dart';
 
-class TerminalPanel extends StatelessWidget {
+class TerminalPanel extends StatefulWidget {
   const TerminalPanel({super.key});
+
+  @override
+  State<TerminalPanel> createState() => _TerminalPanelState();
+}
+
+class _TerminalPanelState extends State<TerminalPanel> {
+  final TextEditingController _cmdController = TextEditingController();
+  final FocusNode _cmdFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _cmdController.dispose();
+    _cmdFocus.dispose();
+    super.dispose();
+  }
+
+  void _submitCommand(IdeProvider provider) {
+    final cmd = _cmdController.text.trim();
+    if (cmd.isEmpty || provider.isExecuting) return;
+    _cmdController.clear();
+    provider.runTerminalCommand(cmd);
+    _cmdFocus.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<IdeProvider>();
+    final backendLabel = provider.sandboxStatus?.isolationBackend ?? 'sandbox';
 
     return Container(
-      height: 160,
+      height: 188,
       decoration: const BoxDecoration(
         color: IdeTheme.bgDark,
         border: Border(top: BorderSide(color: IdeTheme.borderDark, width: 1)),
@@ -29,12 +53,17 @@ class TerminalPanel extends StatelessWidget {
                 const SizedBox(width: 6),
                 _buildTabButton(context, provider, 'OUTPUT', Icons.output),
                 const SizedBox(width: 6),
-                _buildTabButton(context, provider, 'PROBLEMS', Icons.error_outline),
+                _buildTabButton(
+                  context,
+                  provider,
+                  'BLOCKED',
+                  Icons.shield_outlined,
+                  badgeCount: provider.blockedAlerts.length,
+                ),
                 const SizedBox(width: 10),
 
-                // Execution Indicators
                 if (provider.isExecuting)
-                  _buildStatusChip('Executing...', IdeTheme.accentEmerald, showSpinner: true),
+                  _buildStatusChip('Running in $backendLabel...', IdeTheme.accentEmerald, showSpinner: true),
                 if (provider.isSandboxRunning)
                   _buildStatusChip('Sandbox Running...', IdeTheme.accentGold, showSpinner: true),
 
@@ -44,7 +73,7 @@ class TerminalPanel extends StatelessWidget {
                 InkWell(
                   onTap: () => provider.toggleSandboxWindow(),
                   child: Tooltip(
-                    message: 'Open Sandbox Window',
+                    message: 'Open Sandbox & Benchmarks Window',
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       margin: const EdgeInsets.only(right: 6),
@@ -53,45 +82,48 @@ class TerminalPanel extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: IdeTheme.accentEmerald.withValues(alpha: 0.35)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.science_outlined, size: 12, color: IdeTheme.accentEmerald),
-                          SizedBox(width: 4),
-                          Text('Sandbox', style: TextStyle(color: IdeTheme.accentEmerald, fontSize: 10, fontWeight: FontWeight.bold)),
-                          SizedBox(width: 4),
-                          Icon(Icons.open_in_new, size: 11, color: IdeTheme.accentEmerald),
+                          const Icon(Icons.science_outlined, size: 12, color: IdeTheme.accentEmerald),
+                          const SizedBox(width: 4),
+                          Text('Sandbox ($backendLabel)', style: const TextStyle(color: IdeTheme.accentEmerald, fontSize: 10, fontWeight: FontWeight.bold)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.open_in_new, size: 11, color: IdeTheme.accentEmerald),
                         ],
                       ),
                     ),
                   ),
                 ),
-                // Terminal Action Buttons: Run Code, Clear Console
+                // Run Active Code
                 InkWell(
                   onTap: provider.isExecuting ? null : () => provider.runActiveCode(),
                   child: const Tooltip(
-                    message: 'Run Code in Terminal',
+                    message: 'Run Active File in Sandbox Terminal',
                     child: Padding(
                       padding: EdgeInsets.all(4.0),
                       child: Icon(Icons.play_arrow_rounded, size: 16, color: IdeTheme.accentEmerald),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 InkWell(
-                  onTap: () => provider.clearTerminal(),
+                  onTap: () {
+                    if (provider.activeTerminalTab == 'BLOCKED') {
+                      provider.clearBlockedAlerts();
+                    } else {
+                      provider.clearTerminal();
+                    }
+                  },
                   child: const Tooltip(
-                    message: 'Clear Terminal Output',
+                    message: 'Clear Output',
                     child: Padding(
                       padding: EdgeInsets.all(4.0),
                       child: Icon(Icons.block, size: 14, color: IdeTheme.textMuted),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-
-
-                // Close Panel Button
+                const SizedBox(width: 6),
                 InkWell(
                   onTap: () => provider.toggleTerminal(),
                   child: const Tooltip(
@@ -109,14 +141,63 @@ class TerminalPanel extends StatelessWidget {
           // Log Output Area
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: SingleChildScrollView(
                 reverse: true,
                 child: SelectableText(
                   _getTabContent(provider),
-                  style: IdeTheme.monoStyle.copyWith(fontSize: 12, color: IdeTheme.textMain),
+                  style: IdeTheme.monoStyle.copyWith(
+                    fontSize: 12,
+                    color: provider.activeTerminalTab == 'BLOCKED' && provider.blockedAlerts.isNotEmpty
+                        ? IdeTheme.accentCrimson
+                        : IdeTheme.textMain,
+                  ),
                 ),
               ),
+            ),
+          ),
+
+          // Interactive Sandboxed Shell Command Input (FR1, FR3)
+          Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: const BoxDecoration(
+              color: IdeTheme.bgSidebar,
+              border: Border(top: BorderSide(color: IdeTheme.borderDark, width: 1)),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  'sandbox:\$ ',
+                  style: IdeTheme.monoStyle.copyWith(fontSize: 11, color: IdeTheme.accentEmerald, fontWeight: FontWeight.bold),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: _cmdController,
+                    focusNode: _cmdFocus,
+                    style: IdeTheme.monoStyle.copyWith(fontSize: 11, color: IdeTheme.textMain),
+                    decoration: const InputDecoration(
+                      hintText: 'Run command inside temporary sandbox (e.g. python3 --version, node -v, ls)...',
+                      hintStyle: TextStyle(color: IdeTheme.textSubtle, fontSize: 11),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 6),
+                    ),
+                    onSubmitted: (_) => _submitCommand(provider),
+                  ),
+                ),
+                InkWell(
+                  onTap: provider.isExecuting ? null : () => _submitCommand(provider),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Icon(
+                      Icons.keyboard_return,
+                      size: 14,
+                      color: provider.isExecuting ? IdeTheme.textSubtle : IdeTheme.accentEmerald,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -124,10 +205,9 @@ class TerminalPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildTabButton(BuildContext context, IdeProvider provider, String name, IconData icon) {
+  Widget _buildTabButton(BuildContext context, IdeProvider provider, String name, IconData icon, {int badgeCount = 0}) {
     final isActive = provider.activeTerminalTab == name;
-    final isSandbox = (name == 'SANDBOX');
-    final activeColor = isSandbox ? IdeTheme.accentEmerald : IdeTheme.accentGold;
+    final activeColor = name == 'BLOCKED' ? IdeTheme.accentCrimson : IdeTheme.accentGold;
 
     return InkWell(
       onTap: () => provider.setActiveTerminalTab(name),
@@ -148,14 +228,25 @@ class TerminalPanel extends StatelessWidget {
                 color: isActive ? IdeTheme.textMain : IdeTheme.textMuted,
               ),
             ),
+            if (badgeCount > 0) ...[
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: IdeTheme.accentCrimson.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$badgeCount',
+                  style: const TextStyle(fontSize: 9, color: IdeTheme.accentCrimson, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
-
-
-
 
   Widget _buildStatusChip(String label, Color color, {bool showSpinner = false}) {
     return Container(
@@ -180,9 +271,18 @@ class TerminalPanel extends StatelessWidget {
   String _getTabContent(IdeProvider provider) {
     switch (provider.activeTerminalTab) {
       case 'OUTPUT':
-        return '--- Build & System Logs ---\nBackend connected on http://localhost:8000\nOllama status: ${provider.isOllamaOnline ? "Online" : "Connecting..."}\n';
-      case 'PROBLEMS':
-        return 'No syntax errors or warnings detected in workspace.\n';
+        final status = provider.sandboxStatus;
+        return '--- DevEx Sandbox Engine Telemetry ---\n'
+            'Backend connected: ${provider.isBackendConnected ? "Online (http://localhost:8000)" : "Offline"}\n'
+            'Ollama status: ${provider.isOllamaOnline ? "Online (http://localhost:11434)" : "Offline"}\n'
+            'Isolation backend: ${status?.isolationBackend ?? "unknown"}\n'
+            'Workspace mount: ${status?.workspaceMount ?? provider.workspacePath}\n'
+            'Shared cache mount: ${status?.cacheMount ?? "not mounted"}\n';
+      case 'BLOCKED':
+        if (provider.blockedAlerts.isEmpty) {
+          return 'No blocked-action alerts recorded yet. Security blocks (network, read-only rootfs, SSH/secrets, seccomp, cgroups) will appear here.\n';
+        }
+        return provider.blockedAlerts.join('\n');
       default:
         return provider.terminalLogs;
     }

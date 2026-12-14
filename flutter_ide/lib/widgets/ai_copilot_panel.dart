@@ -689,40 +689,43 @@ class _AICopilotPanelState extends State<AICopilotPanel> {
                     const SizedBox(width: 6),
 
                     // Model Selector Dropdown Pill (Opus-4.5 style)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: IdeTheme.bgDark,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: IdeTheme.borderDark),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: provider.models.contains(provider.selectedModel) ? provider.selectedModel : provider.models.firstOrNull,
-                          dropdownColor: IdeTheme.bgCard,
-                          isDense: true,
-                          icon: const Icon(Icons.keyboard_arrow_down, color: IdeTheme.textMuted, size: 12),
-                          style: const TextStyle(color: IdeTheme.textMain, fontSize: 11),
-                          items: provider.models.map((m) {
-                            return DropdownMenuItem<String>(
-                              value: m,
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.auto_awesome, size: 10, color: IdeTheme.accentGold),
-                                  const SizedBox(width: 4),
-                                  Text(m),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) provider.selectModel(val);
-                          },
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: IdeTheme.bgDark,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: IdeTheme.borderDark),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: provider.models.contains(provider.selectedModel) ? provider.selectedModel : provider.models.firstOrNull,
+                            dropdownColor: IdeTheme.bgCard,
+                            isDense: true,
+                            isExpanded: true,
+                            icon: const Icon(Icons.keyboard_arrow_down, color: IdeTheme.textMuted, size: 12),
+                            style: const TextStyle(color: IdeTheme.textMain, fontSize: 11),
+                            items: provider.models.map((m) {
+                              return DropdownMenuItem<String>(
+                                value: m,
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.auto_awesome, size: 10, color: IdeTheme.accentGold),
+                                    const SizedBox(width: 4),
+                                    Expanded(child: Text(m, overflow: TextOverflow.ellipsis)),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) provider.selectModel(val);
+                            },
+                          ),
                         ),
                       ),
                     ),
 
-                    const Spacer(),
+                    const SizedBox(width: 6),
 
                     // Circular Send Button ➔
                     InkWell(

@@ -19,6 +19,7 @@ class IdeProvider extends ChangeNotifier {
   bool _isExecuting = false;
   bool _isBackendConnected = false;
   bool _isOllamaOnline = false;
+  String _workspacePath = '';
 
   // Sandbox State
   SandboxResult? _lastSandboxResult;
@@ -26,6 +27,13 @@ class IdeProvider extends ChangeNotifier {
   String _sandboxLanguage = 'python';
   String _sandboxCode = '';
   bool _isSandboxRunning = false;
+  final List<String> _blockedAlerts = [];
+  List<SandboxSessionRecord> _sandboxSessions = [];
+  List<TestResultRecord> _testResults = [];
+  Map<String, dynamic>? _lastSecuritySuite;
+  Map<String, dynamic>? _lastLatencyBenchmark;
+  Map<String, dynamic>? _lastStorageBenchmark;
+  bool _isBenchmarkRunning = false;
 
   // Antigravity Layout & Navigation State
   int _activeSidebarIndex = 0; // 0: Explorer, 1: Search, 2: Git, 3: Debug, 4: Extensions
@@ -54,12 +62,20 @@ class IdeProvider extends ChangeNotifier {
   bool get isExecuting => _isExecuting;
   bool get isBackendConnected => _isBackendConnected;
   bool get isOllamaOnline => _isOllamaOnline;
+  String get workspacePath => _workspacePath;
 
   SandboxResult? get lastSandboxResult => _lastSandboxResult;
   SandboxStatus? get sandboxStatus => _sandboxStatus;
   String get sandboxLanguage => _sandboxLanguage;
   String get sandboxCode => _sandboxCode;
   bool get isSandboxRunning => _isSandboxRunning;
+  List<String> get blockedAlerts => List.unmodifiable(_blockedAlerts);
+  List<SandboxSessionRecord> get sandboxSessions => _sandboxSessions;
+  List<TestResultRecord> get testResults => _testResults;
+  Map<String, dynamic>? get lastSecuritySuite => _lastSecuritySuite;
+  Map<String, dynamic>? get lastLatencyBenchmark => _lastLatencyBenchmark;
+  Map<String, dynamic>? get lastStorageBenchmark => _lastStorageBenchmark;
+  bool get isBenchmarkRunning => _isBenchmarkRunning;
 
   int get activeSidebarIndex => _activeSidebarIndex;
   bool get isSidebarVisible => _isSidebarVisible;
@@ -73,6 +89,7 @@ class IdeProvider extends ChangeNotifier {
     await checkSystemStatus();
     await refreshFileTree();
     await fetchSandboxStatus();
+    await refreshTelemetry();
 
     openFile('README.md', defaultContent: '''# Welcome to Aura AI IDE 🚀
 
@@ -102,6 +119,7 @@ Aura AI IDE is a modern, high-performance editor powered by:
     final health = await BackendService.checkHealth();
     _isBackendConnected = (health['status'] == 'online');
     _isOllamaOnline = (health['ollama_status'] == 'online');
+    _workspacePath = health['workspace']?.toString() ?? '';
     
     final fetchedModels = await BackendService.fetchModels();
     if (fetchedModels.isNotEmpty) {
@@ -344,7 +362,7 @@ Aura AI IDE is a modern, high-performance editor powered by:
   }
 
   Future<void> runTerminalCommand(String command) async {
-    if (_isExecuting) return;
+    if (_isExecuting || command.trim().isEmpty) return;
     _isExecuting = true;
     _isTerminalVisible = true;
     _activeTerminalTab = 'TERMINAL';
@@ -352,14 +370,37 @@ Aura AI IDE is a modern, high-performance editor powered by:
     notifyListeners();
 
     final result = await BackendService.runCode(command: command);
+    _recordBlockedAlerts(result.blockedActions);
+    if (result.blockedActions.isNotEmpty) {
+      for (final alert in result.blockedActions) {
+        appendTerminalLog('[SANDBOX ALERT] $alert\n');
+      }
+    }
     if (result.stdout.isNotEmpty) {
       appendTerminalLog(result.stdout);
     }
     if (result.stderr.isNotEmpty) {
       appendTerminalLog('ERROR:\n${result.stderr}');
     }
-    appendTerminalLog('Process exited with code ${result.exitCode}.\n\n');
+    appendTerminalLog('[${result.backend} | startup ${result.startupMs}ms | total ${result.durationMs}ms] Process exited with code ${result.exitCode}.\n\n');
     _isExecuting = false;
+    await refreshTelemetry();
+    notifyListeners();
+  }
+
+  void _recordBlockedAlerts(List<String> alerts) {
+    if (alerts.isEmpty) return;
+    for (final a in alerts) {
+      final entry = '[${DateTime.now().toIso8601String().substring(11, 19)}] $a';
+      _blockedAlerts.insert(0, entry);
+    }
+    if (_blockedAlerts.length > 50) {
+      _blockedAlerts.removeRange(50, _blockedAlerts.length);
+    }
+  }
+
+  void clearBlockedAlerts() {
+    _blockedAlerts.clear();
     notifyListeners();
   }
 
@@ -580,25 +621,41 @@ Aura AI IDE is a modern, high-performance editor powered by:
     if (activeTab != null && activeTab!.path.endsWith('.py')) {
       cmd = 'python3 ${activeTab!.path}';
       code = activeTab!.content;
+      lang = 'python';
+    } else if (activeTab != null && (activeTab!.path.endsWith('.js') || activeTab!.path.endsWith('.mjs'))) {
+      cmd = 'node ${activeTab!.path}';
+      code = activeTab!.content;
+      lang = 'javascript';
+    } else if (activeTab != null && activeTab!.path.endsWith('.sh')) {
+      cmd = 'sh ${activeTab!.path}';
+      code = activeTab!.content;
+      lang = 'shell';
     } else if (activeTab != null && activeTab!.path.endsWith('.dart')) {
       cmd = 'dart run ${activeTab!.path}';
       lang = 'dart';
     } else {
-      final codeText = activeTab?.content.replaceAll('"', '\\"') ?? 'print("Hello Aura AI")';
-      cmd = 'python3 -c "$codeText"';
+      code = activeTab?.content ?? 'print("Hello Aura AI")';
+      cmd = 'python3';
+      lang = 'python';
     }
 
     final result = await BackendService.runCode(command: cmd, code: code, language: lang);
-
+    _recordBlockedAlerts(result.blockedActions);
+    if (result.blockedActions.isNotEmpty) {
+      for (final alert in result.blockedActions) {
+        appendTerminalLog('[SANDBOX ALERT] $alert\n');
+      }
+    }
     if (result.stdout.isNotEmpty) {
       appendTerminalLog(result.stdout);
     }
     if (result.stderr.isNotEmpty) {
       appendTerminalLog('ERROR:\n${result.stderr}');
     }
-    appendTerminalLog('Process exited with code ${result.exitCode}.\n\n');
+    appendTerminalLog('[${result.backend} | startup ${result.startupMs}ms | total ${result.durationMs}ms] Process exited with code ${result.exitCode}.\n\n');
 
     _isExecuting = false;
+    await refreshTelemetry();
     notifyListeners();
   }
 
@@ -674,8 +731,15 @@ Aura AI IDE is a modern, high-performance editor powered by:
 
     _lastSandboxResult = res;
     _isSandboxRunning = false;
-    appendTerminalLog('[Sandbox] Finished with status: ${res.status} (exit ${res.exitCode}, ${res.durationMs}ms, ${res.memoryMb}MB)\n');
+    _recordBlockedAlerts(res.blockedActions);
+    if (res.blockedActions.isNotEmpty) {
+      for (final alert in res.blockedActions) {
+        appendTerminalLog('[SANDBOX ALERT] $alert\n');
+      }
+    }
+    appendTerminalLog('[Sandbox:${res.backend}] Finished with status: ${res.status} (exit ${res.exitCode}, startup ${res.startupMs}ms, total ${res.durationMs}ms, ${res.memoryMb}MB)\n');
     await fetchSandboxStatus();
+    await refreshTelemetry();
     notifyListeners();
   }
 
@@ -688,10 +752,56 @@ Aura AI IDE is a modern, high-performance editor powered by:
   }
 
   Future<void> installSandboxPackage(String packageName, {String language = 'python'}) async {
-    appendTerminalLog('[Sandbox] Installing $packageName for $language...\n');
+    appendTerminalLog('[Shared Cache] Installing $packageName ($language) into CAS cache...\n');
     final res = await BackendService.installSandboxPackage(packageName, language: language);
-    appendTerminalLog('[Sandbox] ${res['stdout'] ?? res['message'] ?? 'Done'}\n');
+    appendTerminalLog('[Shared Cache] ${res['stdout'] ?? res['stderr'] ?? res['message'] ?? 'Done'}\n');
     await fetchSandboxStatus();
+    notifyListeners();
+  }
+
+  Future<void> refreshTelemetry() async {
+    _sandboxSessions = await BackendService.fetchSandboxSessions(limit: 25);
+    _testResults = await BackendService.fetchSandboxTests(limit: 50);
+    notifyListeners();
+  }
+
+  Future<void> runSecurityTests() async {
+    if (_isBenchmarkRunning) return;
+    _isBenchmarkRunning = true;
+    notifyListeners();
+
+    final res = await BackendService.runSecurityBenchmarks();
+    _lastSecuritySuite = res;
+    appendTerminalLog('[Security Suite] Passed ${res['passed'] ?? 0}/${res['total'] ?? 0} threat tests (${res['backend'] ?? 'sandbox'}).\n');
+    await refreshTelemetry();
+    _isBenchmarkRunning = false;
+    notifyListeners();
+  }
+
+  Future<void> runLatencyBenchmark({int runs = 50, String language = 'python'}) async {
+    if (_isBenchmarkRunning) return;
+    _isBenchmarkRunning = true;
+    notifyListeners();
+
+    final res = await BackendService.runLatencyBenchmark(runs: runs, language: language);
+    _lastLatencyBenchmark = res;
+    final mean = res['total_ms']?['mean'] ?? '?';
+    appendTerminalLog('[Latency Benchmark] $runs runs ($language): mean=${mean}ms (target < 1000ms).\n');
+    await refreshTelemetry();
+    _isBenchmarkRunning = false;
+    notifyListeners();
+  }
+
+  Future<void> runStorageBenchmark({int projectCount = 6}) async {
+    if (_isBenchmarkRunning) return;
+    _isBenchmarkRunning = true;
+    notifyListeners();
+
+    final res = await BackendService.runStorageBenchmark(projectCount: projectCount);
+    _lastStorageBenchmark = res;
+    appendTerminalLog('[Storage Benchmark] $projectCount projects: ${res['reduction_percent'] ?? 0}% storage saved (target >= 80%).\n');
+    await refreshTelemetry();
+    _isBenchmarkRunning = false;
     notifyListeners();
   }
 }

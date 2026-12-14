@@ -455,5 +455,79 @@ class BackendService {
     }
     return {'status': 'error', 'error': 'Failed to install sandbox package'};
   }
+
+  static Future<Map<String, dynamic>> runSecurityBenchmarks() async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/sandbox/benchmarks/security'),
+      ).timeout(const Duration(seconds: 60));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+    } catch (e) {
+      return {'error': e.toString()};
+    }
+    return {'error': 'Failed to run security benchmarks'};
+  }
+
+  static Future<Map<String, dynamic>> runLatencyBenchmark({int runs = 50, String language = 'python'}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/sandbox/benchmarks/latency'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'runs': runs, 'language': language}),
+      ).timeout(const Duration(seconds: 120));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+    } catch (e) {
+      return {'error': e.toString()};
+    }
+    return {'error': 'Failed to run latency benchmark'};
+  }
+
+  static Future<Map<String, dynamic>> runStorageBenchmark({int projectCount = 6}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/sandbox/benchmarks/storage'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'project_count': projectCount}),
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+    } catch (e) {
+      return {'error': e.toString()};
+    }
+    return {'error': 'Failed to run storage benchmark'};
+  }
+
+  static Future<List<SandboxSessionRecord>> fetchSandboxSessions({int limit = 30}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/sandbox/sessions?limit=$limit'),
+      ).timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final list = data['sessions'] as List? ?? [];
+        return list.map((e) => SandboxSessionRecord.fromJson(e)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  static Future<List<TestResultRecord>> fetchSandboxTests({int limit = 50}) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/sandbox/tests?limit=$limit'),
+      ).timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final list = data['results'] as List? ?? [];
+        return list.map((e) => TestResultRecord.fromJson(e)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
 }
 

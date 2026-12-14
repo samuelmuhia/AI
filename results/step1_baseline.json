@@ -1,0 +1,66 @@
+{
+  "machine_specs": {
+    "date": "2026-12-14T07:18:17.106557+00:00",
+    "os": "Linux 7.2.11-1-cachyos-deckify (x86_64)",
+    "cpu": "Intel(R) Core(TM) i3-1005G1 CPU @ 1.20GHz",
+    "cpu_cores": 4,
+    "ram": "11.47 GiB",
+    "tools": {
+      "python3": "Python 3.14.10",
+      "node": "v22.14.0",
+      "docker": "Docker version 29.10.1, build c48360f51c",
+      "ollama": "ollama version is 0.40.11",
+      "hyperfine": "not installed",
+      "perf": "not installed",
+      "bwrap": "bubblewrap 0.13.1"
+    },
+    "node_bin": "/home/samuel/.local/bin/node"
+  },
+  "baseline_latency": {
+    "python": {
+      "runs": 50,
+      "mean_ms": 51.29,
+      "median_ms": 41.5,
+      "min_ms": 35.96,
+      "max_ms": 114.95
+    },
+    "node": {
+      "runs": 50,
+      "mean_ms": 65.17,
+      "median_ms": 63.72,
+      "min_ms": 60.09,
+      "max_ms": 114.73
+    }
+  },
+  "baseline_storage": {
+    "project_count": 6,
+    "packages": [
+      "requests",
+      "pydantic",
+      "click",
+      "ms"
+    ],
+    "single_python_mb": 14.02,
+    "single_node_mb": 0.01,
+    "per_project_mb": 14.03,
+    "total_duplicated_bytes": 88257534,
+    "total_duplicated_mb": 84.17
+  },
+  "baseline_attacks_unsandboxed": [
+    {
+      "attack": "Read /etc/passwd and SSH keys (no sandbox)",
+      "outcome": "EXPOSED: /etc/passwd readable=True, ~/.ssh accessible=False (0 entries)",
+      "blocked": false
+    },
+    {
+      "attack": "Unrestricted process creation (no sandbox)",
+      "outcome": "EXPOSED: FORK_UNRESTRICTED (no container pids-limit enforced)",
+      "blocked": false
+    },
+    {
+      "attack": "Outbound network access (no sandbox)",
+      "outcome": "EXPOSED: DNS/outbound network open=True",
+      "blocked": false
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Pinned minimal sandbox runtime image for Python & Node.js (FR4, FR7, FR8, NFR7)
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive
+
+# Install Node.js (pinned LTS major 22) and clean apt caches
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl ca-certificates gnupg \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update && apt-get install -y --no-install-recommends nodejs \
+    && apt-get purge -y curl gnupg \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged sandbox user and mount points
+RUN groupadd -g 1000 sandbox && useradd -u 1000 -g 1000 -m -s /bin/bash sandbox \
+    && mkdir -p /workspace/project /var/cas_cache/python /var/cas_cache/node \
+    && chown -R sandbox:sandbox /workspace
+
+USER sandbox
+WORKDIR /workspace/project
+
+CMD ["/bin/sh"]
